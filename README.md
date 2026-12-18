@@ -1,58 +1,32 @@
-<h1 align="center"> laravel-enum </h1>
+<h1 align="center">laravel-enum</h1>
 
-> 为 Laravel 的原生枚举提供名称和值查询、多语言描述及数组转换。
+> 在 Laravel 中按名称或值查找 PHP 枚举成员，用同一份翻译生成 API 响应和表单选项。
 
 [![Tests](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml)
 [![Coverage](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml)
 [![Laravel Pint](https://img.shields.io/badge/Laravel%20Pint-Enabled-brightgreen?style=flat&logo=laravel)](https://laravel.com/docs/pint)
 [![Pest](https://img.shields.io/badge/Pest-Enabled-brightgreen?style=flat&logo=php)](https://pestphp.com)
 [![Larastan](https://img.shields.io/badge/Larastan-Level%209-brightgreen?style=flat&logo=php)](https://github.com/larastan/larastan)
-[![Latest Stable Version](https://poser.pugx.org/jiannei/laravel-enum/v)](https://packagist.org/packages/jiannei/laravel-enum) 
+[![Latest Stable Version](https://poser.pugx.org/jiannei/laravel-enum/v)](https://packagist.org/packages/jiannei/laravel-enum)
 [![Total Downloads](https://poser.pugx.org/jiannei/laravel-enum/downloads)](https://packagist.org/packages/jiannei/laravel-enum)
 [![Monthly Downloads](https://poser.pugx.org/jiannei/laravel-enum/d/monthly)](https://packagist.org/packages/jiannei/laravel-enum)
 [![License](https://poser.pugx.org/jiannei/laravel-enum/license)](https://packagist.org/packages/jiannei/laravel-enum)
 
 中文文档 | [English](README_EN.md)
 
-## 介绍
-
-`laravel-enum` 主要用来扩展项目中的枚举使用，通过合理的定义枚举可以使代码更加规范，更易阅读和维护。
-
-有关 PHP 枚举的基础用法，请参阅 [PHP 枚举手册](https://www.php.net/manual/zh/language.enumerations.php)。
-
-参与社区讨论：- [教你更优雅地写 API 之「枚举使用」](https://learnku.com/articles/53015)
-
-## 概览
-
-- 🌍 **多语言支持**：扩展原生的 BackedEnum，支持多语言描述
-- 🔧 **实例化方法**：提供多种实用的方式来实例化枚举（fromValue、fromName、guess、random）
-- 📊 **数据获取**：便捷获取枚举 name、value、names、values、count 等信息
-- 🔍 **比较方法**：提供便捷的比较方法 `is`、`isNot`、`isAny`，用于枚举实例之间的对比
-- 🧭 **导航功能**：支持枚举位置检查（isFirst、isLast）和导航（next、previous）
-- 📋 **数组转换**：支持转换为数组格式，适用于 API 响应和表单选项
-- ⚠️ **错误处理**：提供详细的错误信息，包含有效值提示
-
-## 环境要求
-
-5.x 仅支持 Laravel 13，需要 PHP 8.3 或更高的 8.x 版本。CI 覆盖 PHP 8.3、8.4、8.5 和 8.6，并在 PHP 8.3 上额外测试最低可安装依赖。
-
 ## 安装
 
-5.x 目前是开发版。以下命令安装 `main` 分支，适合在测试项目中试用。
+**5.0.0** 仅支持 Laravel 13，要求 PHP `^8.3`。
 
 ```shell
-composer require "jiannei/laravel-enum:5.x-dev"
+composer require "jiannei/laravel-enum:^5.0"
 ```
 
-Laravel 默认提供翻译服务。精简安装如需本地化，请安装 `illuminate/translation` 并在容器中注册 `translator`。
+## 快速上手
 
-## 使用
+在以 `int` 或 `string` 为底层类型的 [PHP 枚举](https://www.php.net/manual/zh/language.enumerations.php)中引入 `EnumEnhance`。下面的例子把表单提交的用户类型转换为枚举成员，再生成下拉选项。
 
-更为具体的使用可以查看测试用例：[https://github.com/Jiannei/laravel-enum/tree/main/tests](https://github.com/Jiannei/laravel-enum/tree/main/tests)
-
-### 常规使用
-
-- 定义
+**`app/Enums/UserType.php`**
 
 ```php
 <?php
@@ -70,6 +44,27 @@ enum UserType: int
     case SUBSCRIBER = 2;
 }
 ```
+
+```php
+use App\Enums\UserType;
+
+$type = UserType::fromValue('02');  // UserType::SUBSCRIBER
+$type->is(UserType::SUBSCRIBER);    // true
+UserType::fromName('MODERATOR');    // UserType::MODERATOR
+UserType::hasValue('2e0');          // false
+$options = UserType::toSelectArray();
+```
+
+未配置翻译时，`$options` 为 `[0 => 'administrator', 1 => 'moderator', 2 => 'subscriber']`。按[多语言描述](#多语言描述)配置中文翻译后，同一调用会返回 `[0 => '管理员', 1 => '主持人', 2 => '订阅用户']`。
+
+## 从 4.x 升级到 5.0
+
+- 确认项目使用 Laravel 13 和 PHP `^8.3`。5.x 不再支持 Lumen。
+- 移除 `hasName()` 和 `hasValue()` 的第二个参数 `$strict`。名称区分大小写，`hasValue()` 与 `fromValue()` 使用相同的匹配规则。
+- 检查表单输入。整数枚举接受 `'02'`，拒绝 `'+2'`、`'2e0'` 和越界整数。字符串枚举保留前导零。需要区分整数和字符串时，请先检查输入类型。
+- 检查语言文件。翻译结果为数组等非字符串值时，`description()` 会根据成员名生成标签，例如 `IN_PROGRESS` 显示为 `in progress`。
+
+## 使用指南
 
 ### 基础使用
 
@@ -188,6 +183,8 @@ $subscriber->previous(); // UserType::MODERATOR
 
 ### 数组转换
 
+以下输出使用[中文翻译配置](#多语言描述)。
+
 ```php
 // 转换为详细数组
 $array = UserType::toArray();
@@ -215,7 +212,7 @@ $selectArray = UserType::toSelectArray('custom_group');
 
 ### 多语言描述
 
-在应用语言目录中创建 `zh_CN/enums.php`，将当前语言设置为 `zh_CN`。
+在 Laravel 应用中创建 `lang/zh_CN/enums.php`，将当前语言设置为 `zh_CN`。
 
 ```php
 <?php
@@ -384,19 +381,16 @@ class User extends Model
 }
 ```
 
-### 枚举转换和校验
+### 相关资源
 
-- https://laravel.com/docs/13.x/requests#retrieving-enum-input-values
-- https://laravel.com/docs/13.x/validation#rule-enum
-
-
-### Model 中的枚举转换
-
-- https://laravel.com/docs/13.x/eloquent-mutators#enum-casting
+- [获取请求中的枚举值](https://laravel.com/docs/13.x/requests#retrieving-enum-input-values)
+- [枚举校验规则](https://laravel.com/docs/13.x/validation#rule-enum)
+- [Eloquent 枚举转换](https://laravel.com/docs/13.x/eloquent-mutators#enum-casting)
+- [社区讨论：教你更优雅地写 API 之「枚举使用」](https://learnku.com/articles/53015)
 
 ## API 参考
 
-完整的参数、返回类型与行为约定见 `src/Support/Traits/EnumEnhance.php`。下面是日常最常用的方法：
+完整签名和示例见 [EnumEnhance](src/Support/Traits/EnumEnhance.php) 和[测试用例](https://github.com/jiannei/laravel-enum/tree/main/tests)。
 
 | 方法 | 说明 |
 |------|------|

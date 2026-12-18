@@ -1,56 +1,32 @@
-<h1 align="center"> laravel-enum </h1>
+<h1 align="center">laravel-enum</h1>
 
-> Look up PHP enums by name or value, localize their descriptions, and convert them to arrays in Laravel.
+> Look up PHP enum cases by name or value and use the same Laravel translations for API responses and form options.
 
 [![Tests](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml)
 [![Coverage](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml)
 [![Laravel Pint](https://img.shields.io/badge/Laravel%20Pint-Enabled-brightgreen?style=flat&logo=laravel)](https://laravel.com/docs/pint)
 [![Pest](https://img.shields.io/badge/Pest-Enabled-brightgreen?style=flat&logo=php)](https://pestphp.com)
 [![Larastan](https://img.shields.io/badge/Larastan-Level%209-brightgreen?style=flat&logo=php)](https://github.com/larastan/larastan)
-[![Latest Stable Version](https://poser.pugx.org/jiannei/laravel-enum/v)](https://packagist.org/packages/jiannei/laravel-enum) 
+[![Latest Stable Version](https://poser.pugx.org/jiannei/laravel-enum/v)](https://packagist.org/packages/jiannei/laravel-enum)
 [![Total Downloads](https://poser.pugx.org/jiannei/laravel-enum/downloads)](https://packagist.org/packages/jiannei/laravel-enum)
 [![Monthly Downloads](https://poser.pugx.org/jiannei/laravel-enum/d/monthly)](https://packagist.org/packages/jiannei/laravel-enum)
 [![License](https://poser.pugx.org/jiannei/laravel-enum/license)](https://packagist.org/packages/jiannei/laravel-enum)
 
 [中文文档](README.md) | English
 
-## Introduction
-
-`laravel-enum` is primarily used to extend enumeration usage in projects. Through proper enumeration definitions, it makes code more standardized, easier to read and maintain.
-
-See the [PHP manual](https://www.php.net/manual/en/language.enumerations.php) for an introduction to enums.
-
-Join the community discussion: [A More Elegant Way to Write APIs - Enumeration Usage](https://learnku.com/articles/53015)
-
-## Features
-
-- 🌍 **Multi-language Support**: Extends native BackedEnum with multi-language description support
-- 🔧 **Instantiation Methods**: Provides various practical ways to instantiate enums (fromValue, fromName, guess, random)
-- 📊 **Data Retrieval**: Convenient access to enum name, value, names, values, count and other information
-- 🔍 **Comparison Methods**: Provides convenient comparison methods `is`, `isNot`, `isAny` for enum instance comparisons
-- 🧭 **Navigation Features**: Supports enum position checking (isFirst, isLast) and navigation (next, previous)
-- 📋 **Array Conversion**: Supports conversion to array formats, suitable for API responses and form options
-- ⚠️ **Error Handling**: Provides detailed error messages with valid value hints
-
-## Requirements
-
-Version 5.x supports Laravel 13 only and requires PHP 8.3 or later within the 8.x series. CI tests PHP 8.3, 8.4, 8.5, and 8.6, with an additional run on PHP 8.3 using the lowest installable dependencies.
-
 ## Installation
 
-The 5.x development build follows `main`. To try it in a test project, run the following command.
+**5.0.0** requires Laravel 13 and PHP `^8.3`.
 
 ```shell
-composer require "jiannei/laravel-enum:5.x-dev"
+composer require "jiannei/laravel-enum:^5.0"
 ```
 
-Laravel includes translation services. In a minimal installation, install `illuminate/translation` and bind `translator` in the container to enable localization.
+## Quick start
 
-## Usage
+Add `EnumEnhance` to an `int`- or `string`-backed [PHP enum](https://www.php.net/manual/en/language.enumerations.php). This example converts a form value to a user type and builds a list of options for a select field.
 
-For more detailed usage examples, check the test cases: [https://github.com/Jiannei/laravel-enum/tree/main/tests](https://github.com/Jiannei/laravel-enum/tree/main/tests)
-
-### Enum Definition
+**`app/Enums/UserType.php`**
 
 ```php
 <?php
@@ -68,6 +44,27 @@ enum UserType: int
     case SUBSCRIBER = 2;
 }
 ```
+
+```php
+use App\Enums\UserType;
+
+$type = UserType::fromValue('02');  // UserType::SUBSCRIBER
+$type->is(UserType::SUBSCRIBER);    // true
+UserType::fromName('MODERATOR');    // UserType::MODERATOR
+UserType::hasValue('2e0');          // false
+$options = UserType::toSelectArray();
+```
+
+Without translations, `$options` contains `[0 => 'administrator', 1 => 'moderator', 2 => 'subscriber']`. With the [English translations](#multi-language-description) below, the same call returns `[0 => 'Administrator', 1 => 'Moderator', 2 => 'Subscriber']`.
+
+## Upgrading from 4.x to 5.0
+
+- Use Laravel 13 and PHP `^8.3`. Version 5.x drops Lumen support.
+- Remove the second argument (`$strict`) from `hasName()` and `hasValue()`. Names are case-sensitive. The methods `hasValue()` and `fromValue()` now follow the same matching rules.
+- Check form inputs. Integer-backed enums accept `'02'` and reject `'+2'`, `'2e0'`, and out-of-range integers. String-backed enums preserve leading zeros. Check the input type first if you need to distinguish integers from strings.
+- Review language files. When a translation is an array or another non-string value, `description()` derives a label from the case name. For example, `IN_PROGRESS` becomes `in progress`.
+
+## Usage
 
 ### Basic Usage
 
@@ -180,6 +177,8 @@ $admin->previous(); // null
 ```
 
 ### Array Conversion
+
+These examples use the [English translations](#multi-language-description) below.
 
 ```php
 // Convert to array with full information
@@ -382,36 +381,16 @@ class User extends Model
 }
 ```
 
-### Laravel Integration
+### Related resources
 
-#### Enum Conversion and Validation
-
-- [Retrieving Enum Input Values](https://laravel.com/docs/13.x/requests#retrieving-enum-input-values)
-- [Enum Validation Rule](https://laravel.com/docs/13.x/validation#rule-enum)
-
-#### Enum Casting in Models
-
-- [Enum Casting](https://laravel.com/docs/13.x/eloquent-mutators#enum-casting)
-
-```php
-<?php
-
-namespace App\Models;
-
-use Illuminate\Database\Eloquent\Model;
-use App\Enums\UserType;
-
-class User extends Model
-{
-    protected $casts = [
-        'type' => UserType::class,
-    ];
-}
-```
+- [Retrieving enum input values](https://laravel.com/docs/13.x/requests#retrieving-enum-input-values)
+- [Enum validation rule](https://laravel.com/docs/13.x/validation#rule-enum)
+- [Eloquent enum casting](https://laravel.com/docs/13.x/eloquent-mutators#enum-casting)
+- [Community discussion on using enums in APIs](https://learnku.com/articles/53015)
 
 ## API Reference
 
-See `src/Support/Traits/EnumEnhance.php` for the complete signatures, parameter types and behavior contract. The methods used most often:
+See [EnumEnhance](src/Support/Traits/EnumEnhance.php) and the [tests](https://github.com/jiannei/laravel-enum/tree/main/tests) for complete signatures and examples.
 
 | Method | Description |
 |--------|-------------|
