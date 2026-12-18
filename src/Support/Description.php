@@ -13,6 +13,10 @@ namespace Jiannei\Enum\Laravel\Support;
 
 use BackedEnum;
 use Illuminate\Contracts\Translation\Translator;
+use Illuminate\Translation\Translator as LaravelTranslator;
+use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionUnionType;
 use Throwable;
 
 /**
@@ -27,10 +31,7 @@ final class Description
     public function __construct(private readonly ?Translator $translator = null) {}
 
     /**
-     * Resolve the translator from the container without relying on facades.
-     *
-     * This keeps the module usable in Laravel, Lumen (which requires
-     * withFacades() for facade support) and plain PHP environments.
+     * Resolve the translator when the Laravel application helper is available.
      */
     public static function fromContainer(): self
     {
@@ -49,21 +50,52 @@ final class Description
 
     public function describe(BackedEnum $case, string $localizationGroup = 'enums'): string
     {
-        $fallback = $this->fallbackLabel($case);
-
-        if ($this->translator === null) {
-            return $fallback;
+        $translator = $this->translator;
+        if ($translator === null) {
+            return $this->fallbackLabel($case);
         }
 
         $key = $this->keyFor($case, $localizationGroup);
 
-        if (! $this->translator->has($key)) {
-            return $fallback;
+        // The contract does not define has(). Cache only the signature check for decorators.
+        static $supportsHas = [];
+        $canCheck = $translator instanceof LaravelTranslator
+            || (method_exists($translator, 'has')
+                && ($supportsHas[$translator::class] ??= self::supportsKeyCheck($translator)));
+
+        if ($canCheck && ! $translator->has($key)) {
+            return $this->fallbackLabel($case);
         }
 
-        $translation = $this->translator->get($key);
+        $translation = $translator->get($key);
 
-        return is_string($translation) ? $translation : $fallback;
+        if (! is_string($translation) || (! $canCheck && $translation === $key)) {
+            return $this->fallbackLabel($case);
+        }
+
+        return $translation;
+    }
+
+    private static function supportsKeyCheck(Translator $translator): bool
+    {
+        $method = new ReflectionMethod($translator, 'has');
+        $key = $method->getParameters()[0] ?? null;
+        if (! $method->isPublic() || $method->getNumberOfRequiredParameters() > 1 || $key === null) {
+            return false;
+        }
+
+        $type = $key->getType();
+        if ($type === null) {
+            return true;
+        }
+
+        foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $member) {
+            if ($member instanceof ReflectionNamedType && in_array($member->getName(), ['string', 'mixed'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function keyFor(BackedEnum $case, string $localizationGroup): string

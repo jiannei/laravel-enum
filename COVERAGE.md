@@ -1,60 +1,44 @@
-# 代码覆盖率配置
+# 测试与覆盖率
 
-## 概述
+[测试工作流](.github/workflows/test.yml) 在 PHP 8.3–8.6 上测试 Laravel 13，同时运行 Pint、Larastan 和依赖审计。PHP 8.3 额外运行一次 `composer update --prefer-lowest --prefer-stable`，测试 Composer 在当前依赖约束和安全检查下能安装的最低版本组合。
 
-本项目已配置代码覆盖率检查，要求最低覆盖率为80%。
+[覆盖率工作流](.github/workflows/coverage.yml) 使用 PHP 8.3、Laravel 13 和 Xdebug。Pest 检查 `src/` 的覆盖率，低于 **80%** 时任务失败。工作流将 Clover 格式的 `coverage.xml` 上传到 Codecov。上传失败不会改变 Pest 的检查结果。
 
-## CI/CD 配置
+## 本地验证
 
-### GitHub Actions
-
-项目包含以下工作流：
-
-1. **测试工作流** (`.github/workflows/test.yml`)
-   - 在多个PHP版本和Laravel版本上运行测试
-   - 包含覆盖率检查，要求最低80%覆盖率
-   - 使用Xdebug生成覆盖率报告
-
-2. **覆盖率工作流** (`.github/workflows/coverage.yml`)
-   - 专门用于生成和上传覆盖率报告到Codecov
-   - 生成Clover格式的覆盖率报告
-
-## 本地开发
-
-### 安装Xdebug
-
-要在本地运行覆盖率测试，需要安装Xdebug：
+在项目根目录安装开发依赖并运行测试。
 
 ```bash
-# macOS (使用Homebrew)
-brew install php@8.3-xdebug
-
-# 或者使用PECL
-pecl install xdebug
-```
-
-### 运行覆盖率测试
-
-```bash
-# 运行测试并检查覆盖率（要求最低80%）
-composer test-coverage
-
-# 生成HTML覆盖率报告
-composer test-coverage-html
-
-# 仅运行测试（不检查覆盖率）
+composer install
 composer test
+vendor/bin/pint --test
+composer analyse
 ```
 
-## 配置文件
+安装并启用 Xdebug 后，检查 CLI 是否加载了该扩展，再运行覆盖率脚本。
 
-- `phpunit.xml` - PHPUnit配置，包含覆盖率设置
-- `pest.php` - Pest配置文件
-- `composer.json` - 包含测试脚本
+```bash
+php --ri xdebug
+composer test-coverage
+composer test-coverage-html
+```
 
-## 覆盖率报告
+`composer test-coverage` 使用与 CI 相同的 80% 门槛。`composer test-coverage-html` 生成 `coverage-html/index.html`，可以查看未覆盖的代码行。
 
-- `coverage.xml` - Clover格式报告（用于CI）
-- `coverage-html/` - HTML格式报告（用于本地查看）
+## 其他检查
 
-这些文件已添加到`.gitignore`中，不会提交到版本控制。
+- `bash scripts/validate-ci.sh` 校验 Composer 配置、PHP 语法和 GitHub Actions 工作流。需在 `PATH` 中提供 `actionlint`，版本见测试工作流。
+
+## 查询基准
+
+`php scripts/benchmark.php` 默认分别测量内存和耗时。比较不同提交时，请使用相同的 PHP、OPcache 和 JIT 配置。
+
+- `--time` 只测耗时。每组运行 7 轮，每轮查询 5 万次，报告各轮数据和中位数，单位为纳秒。
+- `--memory` 只测内存，需要 CLI 启用 `proc_open`。每个枚举的 `hasName()` 和 `hasValue()` 分别启动独立的 PHP 进程。先加载枚举成员，再测首次命中和重复命中，单位为字节。
+
+| 内存字段 | 含义 |
+|---|---|
+| `before` / `after` | 首次查询前后的 PHP 内存用量 |
+| `retained` | 首次查询后仍占用的内存增量，包含 PHP 引擎的初始化开销 |
+| `repeat` | 再次执行同一查询后的额外增量 |
+| `peak_extra` | 首次查询期间的峰值相对 `before` 的增量。若 PHP 禁用了峰值重置或读取函数，该字段显示 `n/a`，其他指标照常输出 |

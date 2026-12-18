@@ -10,6 +10,7 @@
  */
 
 use Jiannei\Enum\Laravel\Support\Description;
+use Jiannei\Enum\Laravel\Tests\Enums\PaymentStatus;
 use Jiannei\Enum\Laravel\Tests\Enums\TestEnum;
 use Jiannei\Enum\Laravel\Tests\Enums\UserType;
 
@@ -59,4 +60,32 @@ test('description falls back to the generated label', function () {
 
 test('description fallback keeps underscores as spaces and lowercases', function () {
     expect(TestEnum::TEST_CASE->description('nonexistent'))->toBe('test case');
+});
+
+test('both array formats honor an overridden description and its group', function () {
+    foreach (['enums' => '已支付', 'custom' => 'Paid'] as $group => $label) {
+        expect(PaymentStatus::PAID->description($group))->toBe($label)
+            ->and(PaymentStatus::toArray($group))->toBe([
+                ['name' => 'PAID', 'value' => 'paid', 'description' => $label],
+            ])
+            ->and(PaymentStatus::toSelectArray($group))->toBe(['paid' => $label]);
+    }
+});
+
+test('array descriptions follow locale changes in the same process', function () {
+    $translator = app('translator');
+    $translator->addLines(['enums.'.UserType::class.'.ADMINISTRATOR' => 'Administrator'], 'en');
+
+    foreach (['en', 'zh_CN'] as $locale) {
+        $translator->setLocale($locale);
+        $rows = UserType::toArray();
+        $options = UserType::toSelectArray();
+
+        expect($rows[0]['description'])->toBe($locale === 'en' ? 'Administrator' : '管理员');
+
+        foreach (UserType::cases() as $index => $case) {
+            expect($rows[$index]['description'])->toBe($case->description())
+                ->and($options[$case->value])->toBe($case->description());
+        }
+    }
 });

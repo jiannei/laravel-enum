@@ -9,6 +9,8 @@
  * with this source code in the file LICENSE.
  */
 
+use Jiannei\Enum\Laravel\Tests\Enums\IntegerBoundary;
+use Jiannei\Enum\Laravel\Tests\Enums\StringCode;
 use Jiannei\Enum\Laravel\Tests\Enums\TestEnum;
 use Jiannei\Enum\Laravel\Tests\Enums\UserType;
 
@@ -73,6 +75,46 @@ test('string backed enums accept integer input and resolve by name first', funct
         ->and(TestEnum::hasValue('test'))->toBeTrue()
         ->and(fn () => TestEnum::fromValue(123))
         ->toThrow(ValueError::class, 'Invalid enum backing value "123"');
+});
+
+test('integer input is normalized within the platform limits', function () {
+    expect(IntegerBoundary::fromValue(PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
+        ->and(IntegerBoundary::fromValue((string) PHP_INT_MIN))->toBe(IntegerBoundary::MIN)
+        ->and(IntegerBoundary::fromValue((string) PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
+        ->and(IntegerBoundary::fromValue('00'.PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
+        ->and(IntegerBoundary::fromValue('-00'.substr((string) PHP_INT_MIN, 1)))->toBe(IntegerBoundary::MIN)
+        ->and(IntegerBoundary::fromValue('-0'))->toBe(IntegerBoundary::ZERO)
+        ->and(IntegerBoundary::guess(' -02 '))->toBe(IntegerBoundary::NEGATIVE)
+        ->and(UserType::fromValue(' 2 '))->toBe(UserType::SUBSCRIBER)
+        ->and(UserType::fromValue(str_repeat('0', 1000).'2'))->toBe(UserType::SUBSCRIBER);
+});
+
+test('invalid integer inputs never resolve to the nearest case', function (string $input) {
+    expect(IntegerBoundary::hasValue($input))->toBeFalse()
+        ->and(fn () => IntegerBoundary::fromValue($input))
+        ->toThrow(ValueError::class, 'Invalid enum backing value "'.$input.'"')
+        ->and(fn () => IntegerBoundary::guess($input))
+        ->toThrow(ValueError::class, 'Valid names or backing values');
+})->with([
+    'max plus one' => [substr((string) PHP_INT_MIN, 1)],
+    'min minus one' => [substr((string) PHP_INT_MIN, 0, -1).'9'],
+    'positive overflow' => [PHP_INT_MAX.'0'],
+    'negative overflow' => [PHP_INT_MIN.'0'],
+    'many digits' => [str_repeat('9', 1000)],
+    'plus sign' => ['+2'],
+    'decimal' => ['2.0'],
+    'exponent' => ['2e0'],
+    'empty' => [''],
+    'spaces' => ['   '],
+    'letters' => ['abc'],
+]);
+
+test('numeric string values retain their spelling and guess prefers names', function () {
+    expect(StringCode::fromValue(123))->toBe(StringCode::NUMBER)
+        ->and(StringCode::fromValue('0123'))->toBe(StringCode::PADDED)
+        ->and(StringCode::hasValue(' 123 '))->toBeFalse()
+        ->and(StringCode::guess('B'))->toBe(StringCode::B)
+        ->and(StringCode::fromValue('B'))->toBe(StringCode::A);
 });
 
 test('is', function () {
@@ -164,4 +206,13 @@ test('next and previous methods', function () {
         ->and(UserType::ADMINISTRATOR->previous())->toBeNull()
         ->and(UserType::MODERATOR->previous())->toBe(UserType::ADMINISTRATOR)
         ->and(UserType::SUBSCRIBER->previous())->toBe(UserType::MODERATOR);
+});
+
+test('lookups are isolated between enums with the same names and different backing types', function () {
+    foreach ([IntegerBoundary::ZERO, StringCode::ZERO, IntegerBoundary::ZERO] as $case) {
+        expect($case::fromName('ZERO'))->toBe($case)
+            ->and($case::hasName('zero'))->toBeFalse()
+            ->and($case::fromValue(0))->toBe($case)
+            ->and($case::fromValue('0'))->toBe($case);
+    }
 });

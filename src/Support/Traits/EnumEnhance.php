@@ -12,8 +12,10 @@
 namespace Jiannei\Enum\Laravel\Support\Traits;
 
 use BackedEnum;
+use Jiannei\Enum\Laravel\Support\Attributes\UsesDefaultDescription;
 use Jiannei\Enum\Laravel\Support\Description;
 use ReflectionEnum;
+use ReflectionMethod;
 use ValueError;
 
 /**
@@ -31,6 +33,7 @@ trait EnumEnhance
         return $this->value;
     }
 
+    #[UsesDefaultDescription]
     public function description(string $localizationGroup = 'enums'): string
     {
         return Description::fromContainer()->describe($this, $localizationGroup);
@@ -113,52 +116,49 @@ trait EnumEnhance
 
     private static function caseByName(string $name): ?static
     {
-        foreach (static::cases() as $case) {
-            if ($case->name === $name) {
-                return $case;
-            }
-        }
+        static $byName;
+        $byName ??= array_column(static::cases(), null, 'name');
 
-        return null;
+        return $byName[$name] ?? null;
     }
 
     private static function caseByValue(int|string $value): ?static
     {
         $value = static::normalizeBackingValue($value);
 
-        foreach (static::cases() as $case) {
-            if ($case->value === $value) {
-                return $case;
-            }
-        }
-
-        return null;
+        return $value === null ? null : static::tryFrom($value);
     }
 
-    /**
-     * Convert request input to the enum's backing type.
-     *
-     * Int-backed enums accept integer strings, string-backed enums accept
-     * integers. Values that cannot be converted are returned unchanged so the
-     * lookup fails instead of matching the wrong case.
-     */
-    private static function normalizeBackingValue(int|string $value): int|string
+    private static function normalizeBackingValue(int|string $value): int|string|null
     {
-        if (! enum_exists(static::class)) {
-            return $value;
-        }
+        static $isString;
+        $isString ??= (new ReflectionEnum(static::class))->getBackingType()?->getName() === 'string';
 
-        $backingType = (new ReflectionEnum(static::class))->getBackingType();
-
-        if ($backingType?->getName() === 'string') {
+        if ($isString) {
             return (string) $value;
         }
 
-        if (preg_match('/^\s*-?\d+\s*$/', (string) $value) === 1) {
-            return (int) $value;
+        if (is_int($value)) {
+            return $value;
         }
 
-        return $value;
+        if (preg_match('/^\s*(-?)(\d+)\s*$/', $value, $matches) !== 1) {
+            return null;
+        }
+
+        $digits = ltrim($matches[2], '0');
+        if ($digits === '') {
+            return 0;
+        }
+
+        // Compare magnitudes before casting, since overflowing strings saturate at the limits.
+        $limit = $matches[1] === '-' ? substr((string) PHP_INT_MIN, 1) : (string) PHP_INT_MAX;
+        $length = strlen($digits);
+        if ($length > strlen($limit) || ($length === strlen($limit) && strcmp($digits, $limit) > 0)) {
+            return null;
+        }
+
+        return (int) ($matches[1].$digits);
     }
 
     /**
@@ -192,15 +192,25 @@ trait EnumEnhance
      */
     public static function toArray(string $localizationGroup = 'enums'): array
     {
-        $description = Description::fromContainer();
+        $enum = static::class;
+        $cases = $enum::cases();
+        if ($cases === []) {
+            return [];
+        }
+
+        // An override does not inherit the marker. Cache only that decision, never the translator.
+        static $usesDefault;
+        $usesDefault ??= (new ReflectionMethod($enum, 'description'))
+            ->getAttributes(UsesDefaultDescription::class) !== [];
+        $resolver = $usesDefault ? Description::fromContainer() : null;
 
         $items = [];
-
-        foreach (static::cases() as $item) {
+        foreach ($cases as $item) {
             $items[] = [
                 'name' => $item->name,
                 'value' => $item->value,
-                'description' => $description->describe($item, $localizationGroup),
+                'description' => $resolver?->describe($item, $localizationGroup)
+                    ?? $item->description($localizationGroup),
             ];
         }
 

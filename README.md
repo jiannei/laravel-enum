@@ -1,7 +1,6 @@
 <h1 align="center"> laravel-enum </h1>
 
-> A simple and easy-to-use enumeration extension package to help you manage enumerations in your project more conveniently, supporting Laravel and Lumen.
-> - 一个简单好用的枚举扩展包，帮助你更方便地管理项目中的枚举，支持 Laravel 和 Lumen。
+> 为 Laravel 的原生枚举提供名称和值查询、多语言描述及数组转换。
 
 [![Tests](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml)
 [![Coverage](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml)
@@ -19,7 +18,7 @@
 
 `laravel-enum` 主要用来扩展项目中的枚举使用，通过合理的定义枚举可以使代码更加规范，更易阅读和维护。
 
-php8.1 版本后内置枚举支持，更多信息可以查看：https://www.php.net/manual/zh/language.enumerations.php
+有关 PHP 枚举的基础用法，请参阅 [PHP 枚举手册](https://www.php.net/manual/zh/language.enumerations.php)。
 
 参与社区讨论：- [教你更优雅地写 API 之「枚举使用」](https://learnku.com/articles/53015)
 
@@ -33,31 +32,19 @@ php8.1 版本后内置枚举支持，更多信息可以查看：https://www.php.
 - 📋 **数组转换**：支持转换为数组格式，适用于 API 响应和表单选项
 - ⚠️ **错误处理**：提供详细的错误信息，包含有效值提示
 
-## 兼容性
+## 环境要求
 
-| Laravel | 推荐版本 | PHP | 状态 |
-|---------|----------|-----|------|
-| 13.x | `^5.0` | 8.3 / 8.4 / 8.5 | ✅ CI 覆盖 |
-| 12.x | `^5.0` | 8.2 / 8.3 / 8.4 / 8.5 | ✅ CI 覆盖 |
-| 11.x | `^5.0` | 8.2 / 8.3 / 8.4 | ✅ CI 覆盖 |
-| 10.x | `^5.0` | 8.1 / 8.2 / 8.3 | ✅ CI 覆盖 |
-| 9.x | `^5.0` | 8.1 / 8.2 | ✅ CI 覆盖 |
-| 5.5 – 8.x | `^1.0` / `^2.0` / `^3.0` | 7.x | ⛔ 已 EOL，仅历史版本可用 |
-| Lumen 9 – 11 | `^5.0` | 8.1 – 8.4 | ✅ 冒烟测试（CI 覆盖 10/11） |
-
-> 原生 PHP 枚举要求 PHP 8.1+，因此 Laravel 5.5–8 无法使用 5.x 版本。完整的版本/分支/EOL 说明见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+5.x 仅支持 Laravel 13，需要 PHP 8.3 或更高的 8.x 版本。CI 覆盖 PHP 8.3、8.4、8.5 和 8.6，并在 PHP 8.3 上额外测试最低可安装依赖。
 
 ## 安装
 
-```shell
-$ composer require jiannei/laravel-enum -vvv
-```
-
-多语言描述依赖 `illuminate/translation`（Laravel 默认包含）。Lumen 或精简安装的项目需自行安装：
+5.x 目前是开发版。以下命令安装 `main` 分支，适合在测试项目中试用。
 
 ```shell
-$ composer require illuminate/translation
+composer require "jiannei/laravel-enum:5.x-dev"
 ```
+
+Laravel 默认提供翻译服务。精简安装如需本地化，请安装 `illuminate/translation` 并在容器中注册 `translator`。
 
 ## 使用
 
@@ -70,7 +57,7 @@ $ composer require illuminate/translation
 ```php
 <?php
 
-namespace Jiannei\Enum\Laravel\Tests\Enums;
+namespace App\Enums;
 
 use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
 
@@ -116,11 +103,14 @@ UserType::hasValue(-1); // false
 // 检查定义的枚举中是否包含某个「枚举名称」
 UserType::hasName('MODERATOR'); // true
 UserType::hasName('ADMIN'); // false
+UserType::hasName('moderator'); // false
+UserType::fromValue(' 02 '); // UserType::SUBSCRIBER
+UserType::hasValue('2e0'); // false
 ```
 
 ### 枚举实例化
 
-枚举实例化以后可以方便地通过对象实例访问枚举的 name、value 以及 description 属性的值。
+名称区分大小写。整数枚举接受十进制整数和整数字符串，允许前后空白、负号及前导零。小数、科学计数法、正号和超出 PHP 整数范围的字符串均不匹配。字符串枚举将整数转为字符串后精确匹配，`'0123'` 和 `'123'` 是两个不同的值。
 
 ```php
 // 通过 value 实例化
@@ -135,6 +125,21 @@ $subscriber = UserType::guess('SUBSCRIBER'); // UserType::SUBSCRIBER
 
 // 获取随机枚举实例
 $random = UserType::random(); // 随机返回一个枚举实例
+```
+
+`guess()` 先查名称，再查值。如果一个成员的名称也是另一个成员的值，使用 `fromValue()` 可以明确指定按值查找。
+
+```php
+enum Code: string
+{
+    use \Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+
+    case A = 'B';
+    case B = 'C';
+}
+
+Code::guess('B');     // Code::B
+Code::fromValue('B'); // Code::A
 ```
 
 ### 枚举比较
@@ -204,65 +209,127 @@ $selectArray = UserType::toSelectArray(); // 支持多语言配置
 ]
 */
 
-// 指定本地化组
-$selectArray = UserType::toSelectArray('*');
-/*
-[
-    0 => '管理员',
-    1 => '监督员',
-    2 => '订阅用户',
-]
-*/
+// 自定义组对应语言目录中的 custom_group.php
+$selectArray = UserType::toSelectArray('custom_group');
 ```
 
 ### 多语言描述
 
-枚举支持多语言描述，通过 `description()` 方法获取：
+在应用语言目录中创建 `zh_CN/enums.php`，将当前语言设置为 `zh_CN`。
+
+```php
+<?php
+
+use App\Enums\UserType;
+
+return [
+    UserType::class => [
+        UserType::ADMINISTRATOR->name => '管理员',
+        UserType::MODERATOR->name => '主持人',
+        UserType::SUBSCRIBER->name => '订阅用户',
+    ],
+];
+```
 
 ```php
 // 获取默认语言描述
 UserType::ADMINISTRATOR->description(); // '管理员'
 
 // 获取指定本地化组的描述
-UserType::ADMINISTRATOR->description('*'); // 可能返回不同的翻译
+UserType::ADMINISTRATOR->description('custom_group');
 
 // 在数组转换中使用多语言
 $array = UserType::toArray('custom_group');
 $selectArray = UserType::toSelectArray('custom_group');
 ```
 
+默认翻译键为 `enums.{枚举完整类名}.{成员名}`。未绑定翻译器、缺少翻译或结果不是字符串时，成员名转为小写并将下划线替换为空格，例如 `IN_PROGRESS` 显示为 `in progress`。仅实现翻译接口的翻译器返回原键时，也视为缺失。
+
+也可以在枚举内定义 `description()`。`toArray()` 和 `toSelectArray()` 都会传入指定的本地化组。
+
+```php
+enum PaymentStatus: string
+{
+    use \Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+
+    case PAID = 'paid';
+
+    public function description(string $localizationGroup = 'enums'): string
+    {
+        return $localizationGroup === 'short' ? 'OK' : '已支付';
+    }
+}
+
+PaymentStatus::PAID->description();         // '已支付'
+PaymentStatus::toArray()[0]['description']; // '已支付'
+PaymentStatus::toSelectArray('short');      // ['paid' => 'OK']
+```
+
 ### 错误处理
 
-当使用无效的名称或值时，会抛出详细的错误信息：
+未命中时，`hasName()` 和 `hasValue()` 返回 `false`，`fromName()`、`fromValue()` 和 `guess()` 抛出 `ValueError`。异常消息会列出合法选项。
 
 ```php
 try {
-    UserType::fromName('INVALID_NAME');
-} catch (ValueError $e) {
-    // 错误信息会包含所有有效的枚举名称
-    echo $e->getMessage(); // "Invalid enum name "INVALID_NAME". Valid names are: ADMINISTRATOR, MODERATOR, SUBSCRIBER"
-}
-
-try {
-    UserType::fromValue(999);
-} catch (ValueError $e) {
-    // 错误信息会包含所有有效的枚举值
-    echo $e->getMessage(); // "Invalid enum backing value "999". Valid values are: 0, 1, 2"
+    $type = UserType::fromValue(999);
+} catch (\ValueError $error) {
+    $type = null;
 }
 ```
 
 ### 实际应用示例
 
+#### 表单请求校验
+
+Laravel 的 `Rule::enum()` 使用原生 `tryFrom()`，可能接受 `'+2'` 或 `'2e0'`。如果后续调用 `fromValue()`，请先检查输入是整数或字符串，再用 `hasValue()` 校验。这样 `'02'` 会匹配 2，布尔值、浮点数和数组会在转换前被拒绝。
+
 ```php
-// 在控制器中使用
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\UserType;
+use Closure;
+use Illuminate\Foundation\Http\FormRequest;
+
+class FilterUsersRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'type' => [
+                'bail',
+                'required',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if ((! is_int($value) && ! is_string($value)) || ! UserType::hasValue($value)) {
+                        $fail('无效的用户类型。');
+                    }
+                },
+            ],
+        ];
+    }
+}
+```
+
+#### 控制器
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\UserType;
+use App\Http\Requests\FilterUsersRequest;
+use App\Models\User;
+
 class UserController extends Controller
 {
-    public function index(Request $request)
+    public function index(FilterUsersRequest $request)
     {
-        $userType = UserType::fromValue($request->input('type', 0));
-        
+        $userType = UserType::fromValue($request->validated()['type']);
+
         $users = User::where('type', $userType->value)->get();
-        
+
         return response()->json([
             'users' => $users,
             'current_type' => [
@@ -273,7 +340,7 @@ class UserController extends Controller
             ]
         ]);
     }
-    
+
     public function getTypes()
     {
         return response()->json([
@@ -282,38 +349,37 @@ class UserController extends Controller
         ]);
     }
 }
+```
 
-// 在模型中使用
+#### 模型中的枚举转换
+
+```php
+<?php
+
+namespace App\Models;
+
+use App\Enums\UserType;
+use Illuminate\Database\Eloquent\Model;
+
 class User extends Model
 {
     protected $casts = [
         'type' => UserType::class,
     ];
-    
+
     public function isAdmin(): bool
     {
         return $this->type->is(UserType::ADMINISTRATOR);
     }
-    
+
     public function canModerate(): bool
     {
         return $this->type->isAny(UserType::ADMINISTRATOR, UserType::MODERATOR);
     }
-    
+
     public function getNextRole(): ?UserType
     {
         return $this->type->next();
-    }
-}
-
-// 在表单验证中使用
-class CreateUserRequest extends FormRequest
-{
-    public function rules()
-    {
-        return [
-            'type' => ['required', Rule::enum(UserType::class)],
-        ];
     }
 }
 ```
@@ -338,11 +404,19 @@ class CreateUserRequest extends FormRequest
 | `fromName($name)` / `fromValue($value)` | 按 name / value 取 case，失败抛 `ValueError` |
 | `guess($key)` | 先按 name、再按 value 取 case |
 | `random()` | 随机 case |
-| `description($group = 'enums')` | 本地化描述，缺失时回退为 case 名 |
+| `description($localizationGroup = 'enums')` | 本地化描述，缺失时根据成员名生成标签 |
 | `is()` / `isAny()` | 比较 case |
 | `toArray()` / `toSelectArray()` | 数组 / 下拉选项 |
 
 导航与位置方法（`isFirst()`、`isLast()`、`next()`、`previous()`）以及 `Description` 的签名同样以源码为准。
+
+## 测试
+
+```bash
+composer install
+composer test
+php scripts/benchmark.php
+```
 
 ## License
 

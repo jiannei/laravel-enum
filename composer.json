@@ -1,6 +1,6 @@
 {
     "name": "jiannei/laravel-enum",
-    "description": "A simple and easy-to-use enumeration extension package to help you manage enumerations in your project more conveniently, supporting Laravel and Lumen",
+    "description": "Enum lookups, localized descriptions and array conversion for Laravel",
     "homepage": "https://github.com/Jiannei/laravel-enum",
     "support": {
         "issues": "https://github.com/Jiannei/laravel-enum/issues",
@@ -8,7 +8,6 @@
     },
     "keywords": [
         "laravel",
-        "lumen",
         "enum",
         "enumeration"
     ],
@@ -20,14 +19,14 @@
         }
     ],
     "require": {
-        "php": "^8.1",
-        "illuminate/support": "^9.0 || ^10.0 || ^11.0 || ^12.0 || ^13.0"
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^7.0 || ^8.0 || ^9.0 || ^10.0 || ^11.0",
-        "pestphp/pest": "^2.0 || ^3.0 || ^4.0",
+        "larastan/larastan": "^3.0",
         "laravel/pint": "^1.0",
-        "larastan/larastan": "^2.0 || ^3.0"
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^4.0 || ^5.0"
     },
     "suggest": {
         "illuminate/translation": "Required to localize enum descriptions via description()."

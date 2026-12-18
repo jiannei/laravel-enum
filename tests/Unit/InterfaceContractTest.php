@@ -12,6 +12,11 @@
 use Jiannei\Enum\Laravel\Support\Description;
 use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
 
+interface ReferenceSignatureExample
+{
+    public static function &first(string &$value, string &...$others): string;
+}
+
 function normalizedType(ReflectionType $type): string
 {
     $rendered = (string) $type;
@@ -29,6 +34,7 @@ function reflectedSignature(ReflectionMethod $method): string
     $parameters = array_map(function (ReflectionParameter $parameter): string {
         $type = $parameter->getType();
         $signature = $type === null ? '' : normalizedType($type).' ';
+        $signature .= $parameter->isPassedByReference() ? '&' : '';
         $signature .= $parameter->isVariadic() ? '...' : '';
         $signature .= '$'.$parameter->getName();
 
@@ -40,43 +46,41 @@ function reflectedSignature(ReflectionMethod $method): string
     }, $method->getParameters());
 
     $returnType = $method->getReturnType();
+    $return = $returnType === null ? '' : normalizedType($returnType);
 
-    return $method->getDeclaringClass()->getShortName()
-        .'::'.$method->getName()
+    // Reflection can resolve self to the declaring class.
+    if ($return === $method->getDeclaringClass()->getName()) {
+        $return = 'self';
+    }
+
+    return ($method->isStatic() ? 'static ' : '').$method->getDeclaringClass()->getShortName()
+        .'::'.($method->returnsReference() ? '&' : '').$method->getName()
         .'('.implode(', ', $parameters).')'
-        .': '.($returnType === null ? 'mixed' : normalizedType($returnType));
+        .($return === '' ? '' : ': '.$return);
 }
 
+test('signatures distinguish references in parameters and return values', function () {
+    $method = new ReflectionMethod(ReferenceSignatureExample::class, 'first');
+
+    expect(reflectedSignature($method))->toBe(
+        'static ReferenceSignatureExample::&first(string &$value, string &...$others): string'
+    );
+});
+
 test('the interface contract matches the implementation', function () {
-    $markdown = file_get_contents(__DIR__.'/../../docs/API.md');
-
-    preg_match('/```api-contract\s*\n(.*?)```/s', $markdown, $matches);
-
-    expect($matches)->toHaveKey(1);
-
-    $documented = array_values(array_filter(
-        array_map('trim', explode("\n", $matches[1])),
-    ));
-
+    $expected = require __DIR__.'/../fixtures/public-api.php';
     $implemented = [];
 
     foreach ([EnumEnhance::class, Description::class] as $class) {
         $reflection = new ReflectionClass($class);
 
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($method->isConstructor()) {
-                continue;
-            }
-
             $implemented[] = reflectedSignature($method);
         }
     }
 
-    sort($documented);
+    sort($expected);
     sort($implemented);
 
-    expect($implemented)->toBe($documented);
-})->skip(
-    ! is_file(__DIR__.'/../../docs/API.md'),
-    'docs/API.md is maintained outside the repository.',
-);
+    expect($implemented)->toBe($expected);
+});

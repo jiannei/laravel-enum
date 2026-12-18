@@ -1,6 +1,6 @@
 <h1 align="center"> laravel-enum </h1>
 
-> A simple and easy-to-use enumeration extension package to help you manage enumerations in your project more conveniently, supporting Laravel and Lumen.
+> Look up PHP enums by name or value, localize their descriptions, and convert them to arrays in Laravel.
 
 [![Tests](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/test.yml)
 [![Coverage](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/jiannei/laravel-enum/actions/workflows/coverage.yml)
@@ -18,7 +18,7 @@
 
 `laravel-enum` is primarily used to extend enumeration usage in projects. Through proper enumeration definitions, it makes code more standardized, easier to read and maintain.
 
-PHP 8.1+ has built-in enumeration support. For more information, see: https://www.php.net/manual/en/language.enumerations.php
+See the [PHP manual](https://www.php.net/manual/en/language.enumerations.php) for an introduction to enums.
 
 Join the community discussion: [A More Elegant Way to Write APIs - Enumeration Usage](https://learnku.com/articles/53015)
 
@@ -32,31 +32,19 @@ Join the community discussion: [A More Elegant Way to Write APIs - Enumeration U
 - 📋 **Array Conversion**: Supports conversion to array formats, suitable for API responses and form options
 - ⚠️ **Error Handling**: Provides detailed error messages with valid value hints
 
-## Compatibility
+## Requirements
 
-| Laravel | Recommended version | PHP | Status |
-|---------|---------------------|-----|--------|
-| 13.x | `^5.0` | 8.3 / 8.4 / 8.5 | ✅ CI tested |
-| 12.x | `^5.0` | 8.2 / 8.3 / 8.4 / 8.5 | ✅ CI tested |
-| 11.x | `^5.0` | 8.2 / 8.3 / 8.4 | ✅ CI tested |
-| 10.x | `^5.0` | 8.1 / 8.2 / 8.3 | ✅ CI tested |
-| 9.x | `^5.0` | 8.1 / 8.2 | ✅ CI tested |
-| 5.5 – 8.x | `^1.0` / `^2.0` / `^3.0` | 7.x | ⛔ EOL, legacy versions only |
-| Lumen 9 – 11 | `^5.0` | 8.1 – 8.4 | ✅ Smoke tested (CI covers 10/11) |
-
-> Native PHP enums require PHP 8.1+, so Laravel 5.5–8 cannot use the 5.x line. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the full version/branch/EOL matrix.
+Version 5.x supports Laravel 13 only and requires PHP 8.3 or later within the 8.x series. CI tests PHP 8.3, 8.4, 8.5, and 8.6, with an additional run on PHP 8.3 using the lowest installable dependencies.
 
 ## Installation
 
-```shell
-$ composer require jiannei/laravel-enum -vvv
-```
-
-Localized descriptions require `illuminate/translation` (included in Laravel by default). Lumen or minimal installations must require it explicitly:
+The 5.x development build follows `main`. To try it in a test project, run the following command.
 
 ```shell
-$ composer require illuminate/translation
+composer require "jiannei/laravel-enum:5.x-dev"
 ```
+
+Laravel includes translation services. In a minimal installation, install `illuminate/translation` and bind `translator` in the container to enable localization.
 
 ## Usage
 
@@ -67,7 +55,7 @@ For more detailed usage examples, check the test cases: [https://github.com/Jian
 ```php
 <?php
 
-namespace Jiannei\Enum\Laravel\Tests\Enums;
+namespace App\Enums;
 
 use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
 
@@ -112,11 +100,14 @@ UserType::hasValue(-1); // false
 // Check if the defined enum contains a specific "enum name"
 UserType::hasName('MODERATOR'); // true
 UserType::hasName('ADMIN'); // false
+UserType::hasName('moderator'); // false
+UserType::fromValue(' 02 '); // UserType::SUBSCRIBER
+UserType::hasValue('2e0'); // false
 ```
 
 ### Enum Instantiation
 
-After enum instantiation, you can conveniently access the enum's key, value, and description properties through the object instance.
+Names are case-sensitive. Integer-backed enums accept integers and decimal integer strings with optional surrounding whitespace, a minus sign and leading zeros. Decimal fractions, exponents, plus signs and out-of-range integer strings are rejected. String-backed enums convert integers to strings and match exactly, so `'0123'` and `'123'` remain distinct.
 
 ```php
 // Instantiate by value
@@ -131,6 +122,21 @@ $admin = UserType::guess('ADMINISTRATOR'); // UserType::ADMINISTRATOR
 
 // Get random enum instance
 $random = UserType::random(); // Randomly returns one of UserType::ADMINISTRATOR, UserType::MODERATOR, UserType::SUBSCRIBER
+```
+
+`guess()` checks names before values. Use `fromValue()` to resolve a value that also names a different case.
+
+```php
+enum Code: string
+{
+    use \Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+
+    case A = 'B';
+    case B = 'C';
+}
+
+Code::guess('B');     // Code::B
+Code::fromValue('B'); // Code::A
 ```
 
 ### Enum Comparison
@@ -205,11 +211,11 @@ The package supports multi-language descriptions through Laravel's localization 
 
 Create language files in your Laravel application:
 
-**resources/lang/en/enums.php**
+**lang/en/enums.php**
 ```php
 <?php
 
-use Jiannei\Enum\Laravel\Tests\Enums\UserType;
+use App\Enums\UserType;
 
 return [
     UserType::class => [
@@ -220,11 +226,11 @@ return [
 ];
 ```
 
-**resources/lang/zh_CN/enums.php**
+**lang/zh_CN/enums.php**
 ```php
 <?php
 
-use Jiannei\Enum\Laravel\Tests\Enums\UserType;
+use App\Enums\UserType;
 
 return [
     UserType::class => [
@@ -248,27 +254,73 @@ $description = UserType::ADMINISTRATOR->description('custom_group');
 $array = UserType::toSelectArray(); // [0 => 'Administrator', 1 => 'Moderator', 2 => 'Subscriber']
 ```
 
+The default key is `enums.{fully qualified enum class}.{case name}`. Without a translator, a matching key or a string result, the label falls back to the lowercased name with underscores replaced by spaces. For example, `IN_PROGRESS` becomes `in progress`. A contract-only translator returning the key itself also signals a missing translation.
+
+You can define `description()` on the enum. Both `toArray()` and `toSelectArray()` pass the selected group to it.
+
+```php
+enum PaymentStatus: string
+{
+    use \Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+
+    case PAID = 'paid';
+
+    public function description(string $localizationGroup = 'enums'): string
+    {
+        return $localizationGroup === 'short' ? 'OK' : 'Paid';
+    }
+}
+
+PaymentStatus::PAID->description();         // 'Paid'
+PaymentStatus::toArray()[0]['description']; // 'Paid'
+PaymentStatus::toSelectArray('short');      // ['paid' => 'OK']
+```
+
 ### Error Handling
 
-When using `fromName` and `fromValue` methods with invalid parameters, detailed error messages are provided:
+On a miss, `hasName()` and `hasValue()` return `false`. The methods `fromName()`, `fromValue()` and `guess()` throw `ValueError` with the valid options.
 
 ```php
 try {
-    UserType::fromName('INVALID_NAME');
-} catch (ValueError $e) {
-    echo $e->getMessage();
-    // "INVALID_NAME" is not a valid name for enum "Jiannei\Enum\Laravel\Tests\Enums\UserType". Valid names are: ADMINISTRATOR, MODERATOR, SUBSCRIBER
-}
-
-try {
-    UserType::fromValue(999);
-} catch (ValueError $e) {
-    echo $e->getMessage();
-    // 999 is not a valid value for enum "Jiannei\Enum\Laravel\Tests\Enums\UserType". Valid values are: 0, 1, 2
+    $type = UserType::fromValue(999);
+} catch (\ValueError $error) {
+    $type = null;
 }
 ```
 
 ### Practical Application Examples
+
+#### Form Request Validation
+
+Laravel's `Rule::enum()` uses native `tryFrom()`, which may accept `'+2'` or `'2e0'`. When converting with `fromValue()`, check for an integer or string first, then validate with `hasValue()`. This accepts `'02'` as 2 and rejects booleans, floats and arrays before conversion.
+
+```php
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\UserType;
+use Closure;
+use Illuminate\Foundation\Http\FormRequest;
+
+class FilterUsersRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'type' => [
+                'bail',
+                'required',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    if ((! is_int($value) && ! is_string($value)) || ! UserType::hasValue($value)) {
+                        $fail('Invalid user type.');
+                    }
+                },
+            ],
+        ];
+    }
+}
+```
 
 #### In Controllers
 
@@ -278,20 +330,19 @@ try {
 namespace App\Http\Controllers;
 
 use App\Enums\UserType;
-use Illuminate\Http\Request;
+use App\Http\Requests\FilterUsersRequest;
 
 class UserController extends Controller
 {
-    public function index(Request $request)
+    public function index(FilterUsersRequest $request)
     {
-        // Get user type from request
-        $userType = UserType::fromValue($request->input('type'));
-        
+        $userType = UserType::fromValue($request->validated()['type']);
+
         // Use enum for business logic
         if ($userType->is(UserType::ADMINISTRATOR)) {
             // Administrator logic
         }
-        
+
         return response()->json([
             'user_types' => UserType::toSelectArray(),
             'current_type' => $userType->value,
@@ -315,42 +366,18 @@ class User extends Model
     protected $casts = [
         'type' => UserType::class,
     ];
-    
+
     public function isAdmin(): bool
     {
         return $this->type->is(UserType::ADMINISTRATOR);
     }
-    
+
     public function canModerate(): bool
     {
         return $this->type->isAny(
             UserType::ADMINISTRATOR,
             UserType::MODERATOR,
         );
-    }
-}
-```
-
-#### In Form Validation
-
-```php
-<?php
-
-namespace App\Http\Requests;
-
-use App\Enums\UserType;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-
-class CreateUserRequest extends FormRequest
-{
-    public function rules(): array
-    {
-        return [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'type' => ['required', Rule::enum(UserType::class)],
-        ];
     }
 }
 ```
@@ -372,7 +399,7 @@ class CreateUserRequest extends FormRequest
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Jiannei\Enum\Laravel\Tests\Enums\UserType;
+use App\Enums\UserType;
 
 class User extends Model
 {
@@ -392,26 +419,19 @@ See `src/Support/Traits/EnumEnhance.php` for the complete signatures, parameter 
 | `fromName($name)` / `fromValue($value)` | Resolve a case by name / value, throws `ValueError` |
 | `guess($key)` | Resolve by name first, then by value |
 | `random()` | A random case |
-| `description($group = 'enums')` | Localized description, falls back to the case name |
+| `description($localizationGroup = 'enums')` | Localized description, falls back to a label derived from the case name |
 | `is()` / `isAny()` | Compare cases |
 | `toArray()` / `toSelectArray()` | Array / select options |
 
 Navigation helpers (`isFirst()`, `isLast()`, `next()`, `previous()`) and the `Description` signatures live in the same source files.
 
-## Requirements
-
-- PHP 8.1+
-- Laravel 9.0+ or Lumen 9.0+
-
 ## Testing
 
 ```bash
+composer install
 composer test
+php scripts/benchmark.php
 ```
-
-## Contributing
-
-Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
 
 ## Security
 
@@ -420,7 +440,7 @@ If you discover any security related issues, please email jiannei@sinan.fun inst
 ## Credits
 
 - [jiannei](https://github.com/jiannei)
-- [All Contributors](../../contributors)
+- [All Contributors](https://github.com/Jiannei/laravel-enum/graphs/contributors)
 
 ## License
 

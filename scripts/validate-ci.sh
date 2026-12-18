@@ -1,70 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Validate CI Configuration Script
-# This script validates the CI configuration and dependencies
+cd "$(dirname "$0")/.."
 
-set -e
-
-echo "🔍 Validating CI Configuration..."
-
-# Check if required files exist
-echo "📁 Checking required files..."
 required_files=(
-    ".github/workflows/test.yml"
-    ".github/workflows/coverage.yml"
-    ".github/workflows/dependabot.yml"
-    ".github/dependabot.yml"
-    "composer.json"
-    "phpunit.xml"
-    "pint.json"
-    "phpstan.neon"
-    "tests/Pest.php"
+    .github/workflows/test.yml
+    .github/workflows/coverage.yml
+    .github/workflows/dependabot.yml
+    .github/dependabot.yml
+    composer.json
+    phpunit.xml
+    phpstan.neon
+    pint.json
+    scripts/benchmark.php
+    tests/Pest.php
+    tests/fixtures/public-api.php
 )
 
 for file in "${required_files[@]}"; do
-    if [[ -f "$file" ]]; then
-        echo "✅ $file exists"
-    else
-        echo "❌ $file is missing"
+    if [[ ! -f "$file" ]]; then
+        echo "Missing required file: $file" >&2
         exit 1
     fi
 done
 
-# Validate composer.json
-echo "📦 Validating composer.json..."
-if composer validate --strict; then
-    echo "✅ composer.json is valid"
-else
-    echo "❌ composer.json validation failed"
+if ! command -v actionlint >/dev/null; then
+    echo 'Install actionlint with go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 and add it to PATH.' >&2
     exit 1
 fi
 
-# Check PHP syntax for all PHP files
-echo "🔍 Checking PHP syntax..."
-find src tests -name "*.php" -exec php -l {} \; > /dev/null
-if [[ $? -eq 0 ]]; then
-    echo "✅ PHP syntax check passed"
-else
-    echo "❌ PHP syntax check failed"
-    exit 1
-fi
+composer validate --strict
 
-# Validate GitHub Actions workflows
-echo "🔧 Validating GitHub Actions workflows..."
-for workflow in .github/workflows/*.yml; do
-    if [[ -f "$workflow" ]]; then
-        echo "✅ $workflow syntax appears valid"
-    fi
-done
+find src tests scripts -type f -name '*.php' -print0 |
+    while IFS= read -r -d '' file; do
+        php -l "$file" >/dev/null
+    done
 
-echo "🎉 All CI configuration validations passed!"
-echo ""
-echo "📋 Summary of CI improvements:"
-echo "   • Added Laravel 12 support"
-echo "   • Enhanced test matrix (PHP 8.2, 8.3 × Laravel 10, 11, 12)"
-echo "   • Added code coverage reporting"
-echo "   • Integrated static analysis with PHPStan"
-echo "   • Added automated dependency updates"
-echo "   • Improved documentation with badges"
-echo ""
-echo "🚀 Ready to push to GitHub!"
+actionlint .github/workflows/*.yml
+echo 'Composer, PHP syntax and GitHub Actions checks passed.'

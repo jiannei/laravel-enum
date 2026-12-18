@@ -1,7 +1,6 @@
 * text=auto
 
 /tests export-ignore
-/tests-lumen export-ignore
 /.github export-ignore
 /docs export-ignore
 /scripts export-ignore

@@ -30,9 +30,7 @@ jobs:
                       ${{ runner.os }}-php-8.3-
 
             - name: Install dependencies
-              run: |
-                  composer require "laravel/framework:13.*" "orchestra/testbench:11.*" --no-interaction --no-update
-                  composer update --prefer-stable --prefer-dist --no-interaction
+              run: composer update --prefer-stable --prefer-dist --no-interaction
 
             - name: Run tests with coverage
               run: XDEBUG_MODE=coverage vendor/bin/pest --coverage --min=80 --coverage-clover=coverage.xml
