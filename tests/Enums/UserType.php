@@ -11,11 +11,11 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
 
 enum UserType: int
 {
-    use EnumEnhance;
+    use InteractsWithEnums;
 
     case ADMINISTRATOR = 0;
     case MODERATOR = 1;

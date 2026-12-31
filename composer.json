@@ -1,6 +1,6 @@
 {
     "name": "jiannei/laravel-enum",
-    "description": "Enum lookups, localized descriptions and array conversion for Laravel",
+    "description": "Safe input parsing, localized labels and form options for native PHP enums in Laravel",
     "homepage": "https://github.com/Jiannei/laravel-enum",
     "support": {
         "issues": "https://github.com/Jiannei/laravel-enum/issues",
@@ -20,16 +20,15 @@
     ],
     "require": {
         "php": "^8.3",
-        "illuminate/support": "^13.0"
+        "ext-filter": "*",
+        "illuminate/support": "^12.0 || ^13.0",
+        "illuminate/translation": "^12.0 || ^13.0"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
         "laravel/pint": "^1.0",
-        "orchestra/testbench": "^11.0",
+        "orchestra/testbench": "^10.0 || ^11.0",
         "pestphp/pest": "^4.0 || ^5.0"
-    },
-    "suggest": {
-        "illuminate/translation": "Required to localize enum descriptions via description()."
     },
     "autoload": {
         "psr-4": {

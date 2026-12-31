@@ -1,33 +1,28 @@
 <?php
 
-/*
- * This file is part of the Jiannei/laravel-enum.
- *
- * (c) Jiannei <jiannei@sinan.fun>
- *
- * This source file is subject to the MIT license that is bundled
- * with this source code in the file LICENSE.
- */
-
+use Jiannei\Enum\Laravel\Concerns\ParsesInput;
 use Jiannei\Enum\Laravel\Tests\Enums\EmptyEnum;
 
-test('an empty enum exposes empty collections', function () {
-    expect(EmptyEnum::cases())->toBe([])
-        ->and(EmptyEnum::count())->toBe(0)
-        ->and(EmptyEnum::names())->toBe([])
+enum EmptyStringEnum: string
+{
+    use ParsesInput;
+}
+
+test('an empty enum exposes empty lists, labels and collection', function () {
+    expect(EmptyEnum::names())->toBe([])
         ->and(EmptyEnum::values())->toBe([])
-        ->and(EmptyEnum::toArray())->toBe([])
-        ->and(EmptyEnum::toSelectArray())->toBe([]);
+        ->and(EmptyEnum::options())->toBe([])
+        ->and(EmptyEnum::labels())->toBe([])
+        ->and(EmptyEnum::collect()->all())->toBe([]);
 });
 
-test('random throws on an empty enum', function () {
-    expect(fn () => EmptyEnum::random())
-        ->toThrow(ValueError::class, 'Cannot pick a random case from an empty enum');
+test('an empty enum has no matching name', function () {
+    expect(EmptyEnum::tryFromName('ANY'))->toBeNull()
+        ->and(fn () => EmptyEnum::fromName('ANY'))->toThrow(ValueError::class);
 });
 
-test('fromName and fromValue throw on an empty enum', function () {
-    expect(fn () => EmptyEnum::fromName('ANY'))
-        ->toThrow(ValueError::class, 'Invalid enum name "ANY"')
-        ->and(fn () => EmptyEnum::fromValue(1))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "1"');
-});
+test('empty integer and string enums reject input without needing a first case', function (string $enum) {
+    expect($enum::tryFromInput('0'))->toBeNull()
+        ->and($enum::tryFromInput(0))->toBeNull()
+        ->and(fn () => $enum::fromInput(0))->toThrow(ValueError::class);
+})->with([EmptyEnum::class, EmptyStringEnum::class]);

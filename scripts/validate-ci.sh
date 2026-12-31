@@ -15,6 +15,8 @@ required_files=(
     scripts/benchmark.php
     tests/Pest.php
     tests/fixtures/public-api.php
+    src/Concerns/InteractsWithEnums.php
+    src/Enums/HttpStatusCode.php
 )
 
 for file in "${required_files[@]}"; do

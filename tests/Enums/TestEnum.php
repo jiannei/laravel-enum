@@ -11,11 +11,11 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
 
 enum TestEnum: string
 {
-    use EnumEnhance;
+    use InteractsWithEnums;
 
     case TEST_CASE = 'test';
     case ANOTHER_CASE = 'another';

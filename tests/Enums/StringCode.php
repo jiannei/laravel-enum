@@ -2,11 +2,15 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\ComparesCases;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
+use Jiannei\Enum\Laravel\Concerns\NavigatesCases;
 
 enum StringCode: string
 {
-    use EnumEnhance;
+    use ComparesCases;
+    use InteractsWithEnums;
+    use NavigatesCases;
 
     case A = 'B';
     case B = 'C';

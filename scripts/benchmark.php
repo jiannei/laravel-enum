@@ -1,6 +1,6 @@
 <?php
 
-use Jiannei\Enum\Laravel\Support\Enums\HttpStatusCode;
+use Jiannei\Enum\Laravel\Enums\HttpStatusCode;
 use Jiannei\Enum\Laravel\Tests\Enums\UserType;
 
 require __DIR__.'/../vendor/autoload.php';
@@ -8,7 +8,7 @@ require __DIR__.'/../vendor/autoload.php';
 const ITERATIONS = 50000;
 const ROUNDS = 7;
 const ENUMS = [UserType::class, HttpStatusCode::class];
-const METHODS = ['hasName', 'hasValue'];
+const METHODS = ['tryFromName', 'tryFromInput'];
 
 // Run before allocating any timing samples, in a fresh process for each cache.
 if (($argv[1] ?? null) === '--probe') {
@@ -19,7 +19,7 @@ if (($argv[1] ?? null) === '--probe') {
     }
 
     $first = $enum::cases()[0];
-    $key = $method === 'hasName' ? $first->name : $first->value;
+    $key = $method === 'tryFromName' ? $first->name : $first->value;
     gc_collect_cycles();
     $canMeasurePeak = function_exists('memory_reset_peak_usage') && function_exists('memory_get_peak_usage');
     if ($canMeasurePeak) {
@@ -33,7 +33,7 @@ if (($argv[1] ?? null) === '--probe') {
     $repeat = $enum::$method($key);
     $again = memory_get_usage();
 
-    if (! $hit || ! $repeat) {
+    if ($hit !== $first || $repeat !== $first) {
         throw new RuntimeException("Unexpected miss for $enum::$method");
     }
 
@@ -99,20 +99,20 @@ foreach (ENUMS as $enum) {
     printf("\n%s (%d cases)\n", $enum, count($cases));
 
     $lookups = [
-        'name first' => fn () => $enum::hasName($first->name),
-        'name last' => fn () => $enum::hasName($last->name),
-        'name miss' => fn () => $enum::hasName('MISSING'),
-        'value first' => fn () => $enum::hasValue($first->value),
-        'value last' => fn () => $enum::hasValue($last->value),
-        'value miss' => fn () => $enum::hasValue(-1),
-        'numeric string' => fn () => $enum::hasValue((string) $last->value),
+        'name first' => fn () => $enum::tryFromName($first->name),
+        'name last' => fn () => $enum::tryFromName($last->name),
+        'name miss' => fn () => $enum::tryFromName('MISSING'),
+        'value first' => fn () => $enum::tryFromInput($first->value),
+        'value last' => fn () => $enum::tryFromInput($last->value),
+        'value miss' => fn () => $enum::tryFromInput(-1),
+        'numeric string' => fn () => $enum::tryFromInput((string) $last->value),
     ];
 
     foreach ($lookups as $label => $lookup) {
         $start = hrtime(true);
         $hit = $lookup();
         $initial = hrtime(true) - $start;
-        if ($hit === str_ends_with($label, 'miss')) {
+        if (($hit === null) !== str_ends_with($label, 'miss')) {
             throw new RuntimeException("Unexpected result for $enum $label");
         }
 

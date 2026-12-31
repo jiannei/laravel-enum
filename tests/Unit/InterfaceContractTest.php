@@ -9,8 +9,9 @@
  * with this source code in the file LICENSE.
  */
 
-use Jiannei\Enum\Laravel\Support\Description;
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\ComparesCases;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
+use Jiannei\Enum\Laravel\Concerns\NavigatesCases;
 
 interface ReferenceSignatureExample
 {
@@ -49,8 +50,8 @@ function reflectedSignature(ReflectionMethod $method): string
     $return = $returnType === null ? '' : normalizedType($returnType);
 
     // Reflection can resolve self to the declaring class.
-    if ($return === $method->getDeclaringClass()->getName()) {
-        $return = 'self';
+    if (ltrim($return, '?') === $method->getDeclaringClass()->getName()) {
+        $return = str_starts_with($return, '?') ? '?self' : 'self';
     }
 
     return ($method->isStatic() ? 'static ' : '').$method->getDeclaringClass()->getShortName()
@@ -71,7 +72,7 @@ test('the interface contract matches the implementation', function () {
     $expected = require __DIR__.'/../fixtures/public-api.php';
     $implemented = [];
 
-    foreach ([EnumEnhance::class, Description::class] as $class) {
+    foreach ([InteractsWithEnums::class, ComparesCases::class, NavigatesCases::class] as $class) {
         $reflection = new ReflectionClass($class);
 
         foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {

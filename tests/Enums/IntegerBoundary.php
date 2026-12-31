@@ -2,11 +2,11 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
 
 enum IntegerBoundary: int
 {
-    use EnumEnhance;
+    use InteractsWithEnums;
 
     case MIN = \PHP_INT_MIN;
     case NEGATIVE = -2;

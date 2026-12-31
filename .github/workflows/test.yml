@@ -8,15 +8,24 @@ on:
 
 jobs:
     tests:
-        name: Laravel 13 / PHP ${{ matrix.php }} / ${{ matrix.dependencies }}
+        name: Laravel ${{ matrix.laravel }} / PHP ${{ matrix.php }} / ${{ matrix.dependencies }}
         runs-on: ubuntu-latest
         strategy:
             fail-fast: false
             matrix:
+                laravel: ['12', '13']
                 php: ['8.3', '8.4', '8.5', '8.6']
                 dependencies: [stable]
+                # Testbench 10 needs Symfony Process 7; its compatible Pest 4 / ParaTest stack stops at PHP 8.5.
+                exclude:
+                    - laravel: '12'
+                      php: '8.6'
                 include:
-                    - php: '8.3'
+                    - laravel: '12'
+                      php: '8.3'
+                      dependencies: lowest
+                    - laravel: '13'
+                      php: '8.3'
                       dependencies: lowest
 
         steps:
@@ -31,7 +40,10 @@ jobs:
                   coverage: none
 
             - name: Install dependencies
-              run: composer update --prefer-stable --prefer-dist --no-interaction ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
+              run: >-
+                  composer update --prefer-stable --prefer-dist --no-interaction
+                  --with 'laravel/framework:^${{ matrix.laravel }}.0'
+                  ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
 
             - name: Execute tests
               run: vendor/bin/pest

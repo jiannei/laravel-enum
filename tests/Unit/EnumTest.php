@@ -9,210 +9,79 @@
  * with this source code in the file LICENSE.
  */
 
+use Illuminate\Support\Collection;
+use Jiannei\Enum\Laravel\Concerns\HasCases;
 use Jiannei\Enum\Laravel\Tests\Enums\IntegerBoundary;
 use Jiannei\Enum\Laravel\Tests\Enums\StringCode;
 use Jiannei\Enum\Laravel\Tests\Enums\TestEnum;
 use Jiannei\Enum\Laravel\Tests\Enums\UserType;
 
-test('type', function () {
-    expect(enum_exists(UserType::class))->toBeTrue()
-        ->and(UserType::ADMINISTRATOR)->toBeInstanceOf(UnitEnum::class)
-        ->and(UserType::ADMINISTRATOR)->toBeInstanceOf(BackedEnum::class);
-});
+enum CaseCatalog: string
+{
+    use HasCases;
 
-test('backed', function () {
-    expect(UserType::ADMINISTRATOR)
-        ->toHaveProperty('name')
-        ->toHaveProperty('value');
-});
+    case ReadOnly = 'reader';
+    case Owner = 'owner';
 
-test('names and values', function () {
-    expect(UserType::names())->toBe(['ADMINISTRATOR', 'MODERATOR', 'SUBSCRIBER'])
-        ->and(UserType::values())->toBe([0, 1, 2])
-        ->and(TestEnum::names())->toBe(['TEST_CASE', 'ANOTHER_CASE'])
-        ->and(TestEnum::values())->toBe(['test', 'another']);
-});
+    public const DEFAULT = self::ReadOnly;
+}
 
-test('has name', function () {
-    expect(UserType::hasName('ADMINISTRATOR'))->toBeTrue()
-        ->and(UserType::hasName('administrator'))->toBeFalse()
-        ->and(UserType::hasName('root'))->toBeFalse();
-});
+test('case lists and collections follow declaration order', function (string $enum, array $names, array $values) {
+    expect($enum::names())->toBe($names)
+        ->and($enum::values())->toBe($values)
+        ->and($enum::collect())->toBeInstanceOf(Collection::class)
+        ->and($enum::collect()->all())->toBe($enum::cases());
 
-test('has value', function () {
-    expect(UserType::hasValue(0))->toBeTrue()
-        ->and(UserType::hasValue('0'))->toBeTrue()
-        ->and(UserType::hasValue(10))->toBeFalse();
-});
-
-test('instance', function () {
-    expect(UserType::fromValue(0))->toBe(UserType::ADMINISTRATOR)
-        ->and(UserType::fromName('ADMINISTRATOR'))->toBe(UserType::ADMINISTRATOR)
-        ->and(UserType::guess(2))->toBe(UserType::SUBSCRIBER)
-        ->and(UserType::guess('SUBSCRIBER'))->toBe(UserType::SUBSCRIBER);
-});
-
-test('fromValue accepts the string form of an integer backing value', function () {
-    expect(UserType::fromValue('0'))->toBe(UserType::ADMINISTRATOR)
-        ->and(UserType::fromValue('2'))->toBe(UserType::SUBSCRIBER)
-        ->and(UserType::fromValue('02'))->toBe(UserType::SUBSCRIBER)
-        ->and(UserType::guess('2'))->toBe(UserType::SUBSCRIBER);
-});
-
-test('fromValue rejects values that are not the backing type', function () {
-    expect(fn () => UserType::fromValue('abc'))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "abc"')
-        ->and(fn () => UserType::fromValue('2.5'))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "2.5"')
-        ->and(UserType::hasValue('abc'))->toBeFalse()
-        ->and(UserType::hasValue('2.5'))->toBeFalse();
-});
-
-test('string backed enums accept integer input and resolve by name first', function () {
-    expect(TestEnum::fromValue('test'))->toBe(TestEnum::TEST_CASE)
-        ->and(TestEnum::guess('TEST_CASE'))->toBe(TestEnum::TEST_CASE)
-        ->and(TestEnum::guess('test'))->toBe(TestEnum::TEST_CASE)
-        ->and(TestEnum::hasValue('test'))->toBeTrue()
-        ->and(fn () => TestEnum::fromValue(123))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "123"');
-});
-
-test('integer input is normalized within the platform limits', function () {
-    expect(IntegerBoundary::fromValue(PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
-        ->and(IntegerBoundary::fromValue((string) PHP_INT_MIN))->toBe(IntegerBoundary::MIN)
-        ->and(IntegerBoundary::fromValue((string) PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
-        ->and(IntegerBoundary::fromValue('00'.PHP_INT_MAX))->toBe(IntegerBoundary::MAX)
-        ->and(IntegerBoundary::fromValue('-00'.substr((string) PHP_INT_MIN, 1)))->toBe(IntegerBoundary::MIN)
-        ->and(IntegerBoundary::fromValue('-0'))->toBe(IntegerBoundary::ZERO)
-        ->and(IntegerBoundary::guess(' -02 '))->toBe(IntegerBoundary::NEGATIVE)
-        ->and(UserType::fromValue(' 2 '))->toBe(UserType::SUBSCRIBER)
-        ->and(UserType::fromValue(str_repeat('0', 1000).'2'))->toBe(UserType::SUBSCRIBER);
-});
-
-test('invalid integer inputs never resolve to the nearest case', function (string $input) {
-    expect(IntegerBoundary::hasValue($input))->toBeFalse()
-        ->and(fn () => IntegerBoundary::fromValue($input))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "'.$input.'"')
-        ->and(fn () => IntegerBoundary::guess($input))
-        ->toThrow(ValueError::class, 'Valid names or backing values');
+    foreach ($enum::cases() as $index => $case) {
+        expect($enum::fromName($names[$index]))->toBe($case)
+            ->and($enum::tryFromName($names[$index]))->toBe($case)
+            ->and($enum::from($values[$index]))->toBe($case)
+            ->and(json_encode($case))->toBe(json_encode($values[$index]));
+    }
 })->with([
-    'max plus one' => [substr((string) PHP_INT_MIN, 1)],
-    'min minus one' => [substr((string) PHP_INT_MIN, 0, -1).'9'],
-    'positive overflow' => [PHP_INT_MAX.'0'],
-    'negative overflow' => [PHP_INT_MIN.'0'],
-    'many digits' => [str_repeat('9', 1000)],
-    'plus sign' => ['+2'],
-    'decimal' => ['2.0'],
-    'exponent' => ['2e0'],
-    'empty' => [''],
-    'spaces' => ['   '],
-    'letters' => ['abc'],
+    'integer' => [UserType::class, ['ADMINISTRATOR', 'MODERATOR', 'SUBSCRIBER'], [0, 1, 2]],
+    'string' => [TestEnum::class, ['TEST_CASE', 'ANOTHER_CASE'], ['test', 'another']],
+    'HasCases alone' => [CaseCatalog::class, ['ReadOnly', 'Owner'], ['reader', 'owner']],
 ]);
 
-test('numeric string values retain their spelling and guess prefers names', function () {
-    expect(StringCode::fromValue(123))->toBe(StringCode::NUMBER)
-        ->and(StringCode::fromValue('0123'))->toBe(StringCode::PADDED)
-        ->and(StringCode::hasValue(' 123 '))->toBeFalse()
-        ->and(StringCode::guess('B'))->toBe(StringCode::B)
-        ->and(StringCode::fromValue('B'))->toBe(StringCode::A);
+test('only exact case names are accepted, not aliases or backing values', function (string $name) {
+    expect(CaseCatalog::tryFromName($name))->toBeNull()
+        ->and(fn () => CaseCatalog::fromName($name))->toThrow(ValueError::class, $name);
+})->with(['readonly', 'ReadOnly ', 'reader', 'DEFAULT']);
+
+test('comparison and navigation are opt-in and individual traits work independently', function () {
+    expect(method_exists(UserType::class, 'is'))->toBeFalse()
+        ->and(method_exists(UserType::class, 'next'))->toBeFalse()
+        ->and(method_exists(CaseCatalog::class, 'label'))->toBeFalse()
+        ->and(method_exists(CaseCatalog::class, 'fromInput'))->toBeFalse();
 });
 
-test('is', function () {
-    $admin = UserType::ADMINISTRATOR;
+test('comparisons and iterable membership require the same case instance', function () {
+    $zero = StringCode::ZERO;
+    $others = [StringCode::NUMBER, IntegerBoundary::ZERO, '0', 'ZERO', 0, false, null];
 
-    expect($admin->is(UserType::SUBSCRIBER))->toBeFalse()
-        ->and($admin->is(UserType::ADMINISTRATOR))->toBeTrue();
-});
+    expect($zero->is(StringCode::from('0')))->toBeTrue()
+        ->and($zero->isNot($zero))->toBeFalse()
+        ->and($zero->in(StringCode::collect()))->toBeTrue()
+        ->and($zero->notIn(new ArrayIterator([StringCode::A, $zero])))->toBeFalse()
+        ->and($zero->in($others))->toBeFalse()
+        ->and($zero->notIn($others))->toBeTrue()
+        ->and($zero->in([]))->toBeFalse()
+        ->and($zero->notIn([]))->toBeTrue();
 
-test('is not', function () {
-    $admin = UserType::ADMINISTRATOR;
-
-    expect($admin->isNot(UserType::SUBSCRIBER))->toBeTrue()
-        ->and($admin->isNot(UserType::ADMINISTRATOR))->toBeFalse();
-});
-
-test('is any', function () {
-    $admin = UserType::ADMINISTRATOR;
-
-    expect($admin->isAny(...UserType::cases()))->toBeTrue()
-        ->and($admin->isAny(UserType::ADMINISTRATOR, UserType::MODERATOR))->toBeTrue()
-        ->and($admin->isAny(UserType::MODERATOR, UserType::SUBSCRIBER))->toBeFalse()
-        ->and($admin->isAny())->toBeFalse();
-});
-
-test('name and value methods', function () {
-    $admin = UserType::ADMINISTRATOR;
-
-    expect($admin->name())->toBe('ADMINISTRATOR')
-        ->and($admin->value())->toBe(0);
-});
-
-test('from name exceptions', function () {
-    expect(fn () => UserType::fromName('INVALID_NAME'))
-        ->toThrow(ValueError::class, 'Invalid enum name "INVALID_NAME"');
-});
-
-test('from value exceptions', function () {
-    expect(fn () => UserType::fromValue(999))
-        ->toThrow(ValueError::class, 'Invalid enum backing value "999"');
-});
-
-test('guess exceptions', function () {
-    expect(fn () => UserType::guess('INVALID_KEY'))
-        ->toThrow(ValueError::class, 'Invalid enum name or backing value "INVALID_KEY"');
-});
-
-test('error messages list the available options', function () {
-    try {
-        UserType::fromName('INVALID');
-    } catch (ValueError $e) {
-        expect($e->getMessage())->toContain('ADMINISTRATOR')
-            ->and($e->getMessage())->toContain('MODERATOR')
-            ->and($e->getMessage())->toContain('SUBSCRIBER');
-    }
-
-    try {
-        UserType::guess('INVALID_KEY');
-    } catch (ValueError $e) {
-        expect($e->getMessage())->toContain('ADMINISTRATOR')
-            ->and($e->getMessage())->toContain('0, 1, 2');
+    foreach ($others as $other) {
+        expect($zero->is($other))->toBeFalse()
+            ->and($zero->isNot($other))->toBeTrue();
     }
 });
 
-test('random method', function () {
-    $random = UserType::random();
-    expect($random)->toBeInstanceOf(UserType::class)
-        ->and(in_array($random, UserType::cases()))->toBeTrue();
-});
+test('navigation follows declaration order and stops at both ends', function () {
+    $cases = StringCode::cases();
 
-test('count method', function () {
-    expect(UserType::count())->toBe(3)
-        ->and(TestEnum::count())->toBe(2);
-});
-
-test('isFirst and isLast methods', function () {
-    expect(UserType::ADMINISTRATOR->isFirst())->toBeTrue()
-        ->and(UserType::ADMINISTRATOR->isLast())->toBeFalse()
-        ->and(UserType::SUBSCRIBER->isFirst())->toBeFalse()
-        ->and(UserType::SUBSCRIBER->isLast())->toBeTrue()
-        ->and(UserType::MODERATOR->isFirst())->toBeFalse()
-        ->and(UserType::MODERATOR->isLast())->toBeFalse();
-});
-
-test('next and previous methods', function () {
-    expect(UserType::ADMINISTRATOR->next())->toBe(UserType::MODERATOR)
-        ->and(UserType::MODERATOR->next())->toBe(UserType::SUBSCRIBER)
-        ->and(UserType::SUBSCRIBER->next())->toBeNull()
-        ->and(UserType::ADMINISTRATOR->previous())->toBeNull()
-        ->and(UserType::MODERATOR->previous())->toBe(UserType::ADMINISTRATOR)
-        ->and(UserType::SUBSCRIBER->previous())->toBe(UserType::MODERATOR);
-});
-
-test('lookups are isolated between enums with the same names and different backing types', function () {
-    foreach ([IntegerBoundary::ZERO, StringCode::ZERO, IntegerBoundary::ZERO] as $case) {
-        expect($case::fromName('ZERO'))->toBe($case)
-            ->and($case::hasName('zero'))->toBeFalse()
-            ->and($case::fromValue(0))->toBe($case)
-            ->and($case::fromValue('0'))->toBe($case);
+    foreach ($cases as $index => $case) {
+        expect($case->isFirst())->toBe($index === 0)
+            ->and($case->isLast())->toBe($index === array_key_last($cases))
+            ->and($case->previous())->toBe($cases[$index - 1] ?? null)
+            ->and($case->next())->toBe($cases[$index + 1] ?? null);
     }
 });

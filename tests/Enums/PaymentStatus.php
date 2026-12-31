@@ -2,16 +2,21 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\HasLabels;
 
 enum PaymentStatus: string
 {
-    use EnumEnhance;
+    use HasLabels;
 
     case PAID = 'paid';
 
-    public function description(string $localizationGroup = 'enums'): string
+    protected function translationKey(): string
     {
-        return $localizationGroup === 'enums' ? '已支付' : 'Paid';
+        return 'orders.payment.'.$this->value;
+    }
+
+    protected function defaultLabel(): string
+    {
+        return 'Payment received';
     }
 }

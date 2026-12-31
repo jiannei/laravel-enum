@@ -11,9 +11,9 @@
 
 namespace Jiannei\Enum\Laravel\Tests\Enums;
 
-use Jiannei\Enum\Laravel\Support\Traits\EnumEnhance;
+use Jiannei\Enum\Laravel\Concerns\InteractsWithEnums;
 
 enum EmptyEnum: int
 {
-    use EnumEnhance;
+    use InteractsWithEnums;
 }

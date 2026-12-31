@@ -3,10 +3,9 @@ includes:
 
 parameters:
     level: 9
+    phpVersion: 80300
     paths:
         - src
-    reportUnmatchedIgnoredErrors: false
+        # Analyse the opt-in comparison and navigation traits on a concrete enum.
+        - tests/Enums/StringCode.php
     checkOctaneCompatibility: true
-    # The translator is resolved from the container, whose return type is only
-    # known through PHPDoc; keep the runtime instanceof guard meaningful.
-    treatPhpDocTypesAsCertain: false
